@@ -9,6 +9,8 @@ class BluetoothDataReader {
         this.services = new Map();
         this.characteristics = new Map();
         this.customServices = new Set(); // 存储用户添加的自定义服务UUID
+        this.realtimeSaveEnabled = true; // 实时保存开关
+        this.realtimeData = []; // 存储实时保存的UTF-8数据
         
         this.initializeUI();
         this.checkBluetoothSupport();
@@ -46,6 +48,12 @@ class BluetoothDataReader {
             if (e.key === 'Enter') {
                 this.addCustomService();
             }
+        });
+        
+        // 实时保存开关事件监听器
+        document.getElementById('realtimeSaveToggle').addEventListener('change', (e) => {
+            this.realtimeSaveEnabled = e.target.checked;
+            this.log(`实时保存已${this.realtimeSaveEnabled ? '启用' : '禁用'}`, 'info');
         });
     }
 
@@ -445,6 +453,13 @@ class BluetoothDataReader {
             document.getElementById('startReadingBtn').disabled = true;
             document.getElementById('stopReadingBtn').disabled = false;
 
+            // 重置实时保存
+            this.resetRealtimeSave();
+            
+            if (this.realtimeSaveEnabled) {
+                this.log('实时保存已启用，将自动保存UTF-8文本数据', 'info');
+            }
+
             // 检查特征是否支持通知
             if (this.characteristic.properties.notify) {
                 this.log('启用特征通知...', 'info');
@@ -500,6 +515,12 @@ class BluetoothDataReader {
             if (this.characteristic && this.characteristic.properties.notify) {
                 await this.characteristic.stopNotifications();
                 this.log('已停止通知', 'info');
+            }
+            
+            // 刷新实时保存缓冲区
+            if (this.realtimeSaveEnabled) {
+                this.flushRealtimeBuffer();
+                this.log('已保存剩余的实时数据', 'info');
             }
             
             document.getElementById('startReadingBtn').disabled = false;
@@ -566,6 +587,11 @@ class BluetoothDataReader {
         this.dataArray.push(dataItem);
         this.displayDataItem(dataItem);
         this.updateDataCount();
+        
+        // 实时保存UTF-8文本数据
+        if (this.realtimeSaveEnabled && dataItem.utf8) {
+            this.saveRealtimeData(dataItem);
+        }
         
         this.log(`接收到数据: ${hexString} (${rawData.length} 字节)`, 'success');
     }
@@ -786,6 +812,79 @@ class BluetoothDataReader {
             `;
             container.appendChild(tag);
         });
+    }
+
+    // 实时保存UTF-8文本数据
+    saveRealtimeData(dataItem) {
+        const realtimeEntry = {
+            timestamp: dataItem.timestamp,
+            deviceName: this.device?.name || '未知设备',
+            utf8Text: dataItem.utf8
+        };
+        
+        this.realtimeData.push(realtimeEntry);
+        
+        // 创建文本内容
+        const textContent = `[${new Date(dataItem.timestamp).toLocaleString()}] ${dataItem.utf8}\n`;
+        
+        // 创建并下载文件
+        const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+        const filename = `realtime_utf8_${this.formatTimestamp()}.txt`;
+        
+        // 使用累积方式保存，避免频繁下载
+        this.appendToRealtimeFile(textContent);
+        
+        this.log(`实时保存UTF-8文本: "${dataItem.utf8}"`, 'info');
+    }
+
+    // 累积实时数据并定期保存
+    appendToRealtimeFile(textContent) {
+        if (!this.realtimeBuffer) {
+            this.realtimeBuffer = '';
+            this.realtimeFilename = `realtime_utf8_${this.formatTimestamp()}.txt`;
+        }
+        
+        this.realtimeBuffer += textContent;
+        
+        // 每10条数据或每30秒保存一次
+        if (!this.realtimeSaveTimer) {
+            this.realtimeSaveTimer = setTimeout(() => {
+                this.flushRealtimeBuffer();
+            }, 30000); // 30秒
+        }
+        
+        if (this.realtimeData.length % 10 === 0) {
+            this.flushRealtimeBuffer();
+        }
+    }
+
+    // 刷新实时保存缓冲区
+    flushRealtimeBuffer() {
+        if (this.realtimeBuffer && this.realtimeBuffer.trim()) {
+            const blob = new Blob([this.realtimeBuffer], { type: 'text/plain;charset=utf-8' });
+            this.downloadFile(blob, this.realtimeFilename);
+            
+            this.log(`已保存实时UTF-8文本数据到: ${this.realtimeFilename}`, 'success');
+            
+            // 重置缓冲区
+            this.realtimeBuffer = '';
+            this.realtimeFilename = `realtime_utf8_${this.formatTimestamp()}.txt`;
+        }
+        
+        if (this.realtimeSaveTimer) {
+            clearTimeout(this.realtimeSaveTimer);
+            this.realtimeSaveTimer = null;
+        }
+    }
+
+    // 开始读取数据时重置实时保存
+    resetRealtimeSave() {
+        this.realtimeData = [];
+        this.realtimeBuffer = '';
+        if (this.realtimeSaveTimer) {
+            clearTimeout(this.realtimeSaveTimer);
+            this.realtimeSaveTimer = null;
+        }
     }
 
     // 获取服务名称

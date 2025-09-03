@@ -108,7 +108,7 @@ main {
     margin-bottom: 15px;
 }
 
-.config-section label {
+.config-section label:not(.switch-label) {
     display: block;
     margin-bottom: 8px;
     font-weight: 600;
@@ -171,6 +171,72 @@ main {
 
 .service-tag .remove-btn:hover {
     background: rgba(25, 118, 210, 0.1);
+}
+
+/* 开关样式 */
+.switch-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 0;
+    flex-wrap: nowrap;
+}
+
+.switch-label input[type="checkbox"] {
+    display: none;
+}
+
+.switch-slider {
+    position: relative;
+    width: 50px;
+    height: 24px;
+    background: #ccc;
+    border-radius: 24px;
+    transition: background 0.3s;
+    flex-shrink: 0;
+}
+
+.switch-slider:before {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: white;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.3s;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+.switch-label input:checked + .switch-slider {
+    background: #007bff;
+}
+
+.switch-label input:checked + .switch-slider:before {
+    transform: translateX(26px);
+}
+
+.switch-text {
+    font-size: 1rem;
+    white-space: nowrap;
+    flex: 1;
+}
+
+.realtime-save-info {
+    margin-top: 8px;
+    margin-left: 0;
+    padding-left: 0;
+}
+
+.realtime-save-info small {
+    color: #6c757d;
+    font-style: italic;
+    display: block;
+    line-height: 1.4;
 }
 
 /* 控制面板 */
