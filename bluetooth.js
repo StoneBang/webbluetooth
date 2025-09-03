@@ -522,23 +522,44 @@ class BluetoothDataReader {
             .map(byte => byte.toString(16).padStart(2, '0'))
             .join(' ');
         
-        // 尝试解析为文本（如果是可打印字符）
-        let textData = '';
+        // 尝试解析为ASCII文本（只包含可打印字符）
+        let asciiText = '';
         try {
-            textData = new TextDecoder().decode(rawData);
-            // 检查是否包含不可打印字符
-            if (!/^[\x20-\x7E]*$/.test(textData)) {
-                textData = '';
+            const decoder = new TextDecoder('ascii', { fatal: false });
+            asciiText = decoder.decode(rawData);
+            // 检查是否只包含可打印ASCII字符
+            if (!/^[\x20-\x7E]*$/.test(asciiText)) {
+                asciiText = '';
             }
         } catch (e) {
-            textData = '';
+            asciiText = '';
+        }
+
+        // 尝试解析为UTF-8文本
+        let utf8Text = '';
+        try {
+            const decoder = new TextDecoder('utf-8', { fatal: false });
+            utf8Text = decoder.decode(rawData);
+            // 检查是否包含有效的UTF-8字符（排除控制字符）
+            if (utf8Text && utf8Text !== asciiText) {
+                // 移除控制字符，保留可见字符和常用空白字符
+                utf8Text = utf8Text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+                if (!utf8Text.trim()) {
+                    utf8Text = '';
+                }
+            } else if (utf8Text === asciiText) {
+                utf8Text = ''; // 如果与ASCII相同，则不重复显示
+            }
+        } catch (e) {
+            utf8Text = '';
         }
 
         const dataItem = {
             timestamp: timestamp.toISOString(),
             raw: Array.from(rawData),
             hex: hexString,
-            text: textData,
+            ascii: asciiText,
+            utf8: utf8Text,
             length: rawData.length
         };
 
@@ -561,12 +582,20 @@ class BluetoothDataReader {
         const dataElement = document.createElement('div');
         dataElement.className = 'data-item';
         
+        let textContent = '';
+        if (dataItem.ascii) {
+            textContent += `<strong>ASCII文本:</strong> "${dataItem.ascii}"<br>`;
+        }
+        if (dataItem.utf8) {
+            textContent += `<strong>UTF-8文本:</strong> "${dataItem.utf8}"<br>`;
+        }
+        
         dataElement.innerHTML = `
             <div class="data-timestamp">${new Date(dataItem.timestamp).toLocaleString()}</div>
             <div class="data-value">
                 <strong>十六进制:</strong> ${dataItem.hex}<br>
                 <strong>字节数组:</strong> [${dataItem.raw.join(', ')}]<br>
-                ${dataItem.text ? `<strong>文本:</strong> "${dataItem.text}"<br>` : ''}
+                ${textContent}
                 <strong>长度:</strong> ${dataItem.length} 字节
             </div>
         `;
@@ -616,16 +645,17 @@ class BluetoothDataReader {
             return;
         }
 
-        let csvContent = 'Timestamp,Hex Data,Raw Data,Text Data,Length\n';
+        let csvContent = 'Timestamp,Hex Data,Raw Data,ASCII Text,UTF-8 Text,Length\n';
         
         this.dataArray.forEach(item => {
             const timestamp = item.timestamp;
             const hex = `"${item.hex}"`;
             const raw = `"[${item.raw.join(', ')}]"`;
-            const text = `"${item.text.replace(/"/g, '""')}"`;
+            const ascii = `"${(item.ascii || '').replace(/"/g, '""')}"`;
+            const utf8 = `"${(item.utf8 || '').replace(/"/g, '""')}"`;
             const length = item.length;
             
-            csvContent += `${timestamp},${hex},${raw},${text},${length}\n`;
+            csvContent += `${timestamp},${hex},${raw},${ascii},${utf8},${length}\n`;
         });
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
