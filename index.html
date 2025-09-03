@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>低功耗蓝牙数据读取器</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔵 低功耗蓝牙数据读取器</h1>
+            <p>使用Web Bluetooth API连接BLE设备并读取数据</p>
+        </header>
+
+        <main>
+            <!-- 连接状态 -->
+            <div class="status-panel">
+                <div id="connectionStatus" class="status disconnected">
+                    <span class="status-icon">⚫</span>
+                    <span class="status-text">未连接</span>
+                </div>
+                <div id="deviceInfo" class="device-info" style="display: none;">
+                    <h3>设备信息</h3>
+                    <p><strong>名称:</strong> <span id="deviceName">-</span></p>
+                    <p><strong>ID:</strong> <span id="deviceId">-</span></p>
+                </div>
+            </div>
+
+            <!-- 预连接配置 -->
+            <div class="config-panel">
+                <h3>🔧 连接配置</h3>
+                <div class="config-section">
+                    <label for="customServiceInput">自定义服务UUID (可选):</label>
+                    <div class="input-group">
+                        <input type="text" id="customServiceInput" class="form-input" 
+                               placeholder="例如: 0000180f-0000-1000-8000-00805f9b34fb">
+                        <button id="addServiceBtn" class="btn btn-outline">➕ 添加</button>
+                    </div>
+                    <div id="customServicesList" class="custom-services-list"></div>
+                </div>
+            </div>
+
+            <!-- 控制面板 -->
+            <div class="control-panel">
+                <button id="connectBtn" class="btn btn-primary">🔗 连接蓝牙设备</button>
+                <button id="disconnectBtn" class="btn btn-secondary" disabled>🔌 断开连接</button>
+                <button id="startReadingBtn" class="btn btn-success" disabled>📊 开始读取数据</button>
+                <button id="stopReadingBtn" class="btn btn-warning" disabled>⏹️停止读取</button>
+            </div>
+
+            <!-- 服务和特征选择 -->
+            <div class="service-panel" id="servicePanel" style="display: none;">
+                <h3>📋 服务和特征</h3>
+                <div class="service-list">
+                    <label for="serviceSelect">选择服务:</label>
+                    <select id="serviceSelect" class="form-select">
+                        <option value="">请选择服务...</option>
+                    </select>
+                </div>
+                <div class="characteristic-list">
+                    <label for="characteristicSelect">选择特征:</label>
+                    <select id="characteristicSelect" class="form-select">
+                        <option value="">请先选择服务...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 数据显示区域 -->
+            <div class="data-panel">
+                <div class="data-header">
+                    <h3>📈 实时数据</h3>
+                    <div class="data-controls">
+                        <button id="clearDataBtn" class="btn btn-outline">🗑️ 清空数据</button>
+                        <button id="saveJsonBtn" class="btn btn-outline">💾 保存为JSON</button>
+                        <button id="saveCsvBtn" class="btn btn-outline">📄 保存为CSV</button>
+                    </div>
+                </div>
+                <div class="data-display">
+                    <div id="dataCount" class="data-count">数据条数: 0</div>
+                    <div id="dataContainer" class="data-container">
+                        <p class="no-data">暂无数据，请连接设备并开始读取</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 日志区域 -->
+            <div class="log-panel">
+                <h3>📝 操作日志</h3>
+                <div id="logContainer" class="log-container"></div>
+                <button id="clearLogBtn" class="btn btn-outline">🗑️ 清空日志</button>
+            </div>
+        </main>
+    </div>
+
+    <script src="bluetooth.js"></script>
+</body>
+</html>
