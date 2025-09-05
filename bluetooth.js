@@ -824,51 +824,43 @@ class BluetoothDataReader {
         
         this.realtimeData.push(realtimeEntry);
         
-        // 创建文本内容
-        const textContent = `[${new Date(dataItem.timestamp).toLocaleString()}] ${dataItem.utf8}\n`;
+        // 创建CSV格式内容（只保存UTF-8文本）
+        const csvRow = `"${dataItem.utf8.replace(/"/g, '""')}"\n`;
         
-        // 创建并下载文件
-        const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
-        const filename = `realtime_utf8_${this.formatTimestamp()}.txt`;
-        
-        // 使用累积方式保存，避免频繁下载
-        this.appendToRealtimeFile(textContent);
+        // 立即保存每条新的UTF-8内容
+        this.saveToRealtimeFile(csvRow);
         
         this.log(`实时保存UTF-8文本: "${dataItem.utf8}"`, 'info');
     }
 
-    // 累积实时数据并定期保存
-    appendToRealtimeFile(textContent) {
+    // 立即保存实时数据
+    saveToRealtimeFile(csvRow) {
         if (!this.realtimeBuffer) {
-            this.realtimeBuffer = '';
-            this.realtimeFilename = `realtime_utf8_${this.formatTimestamp()}.txt`;
+            // 添加CSV头部（只有UTF-8文本列）
+            this.realtimeBuffer = 'UTF-8 Text\n';
+            this.realtimeFilename = `realtime_utf8_${this.formatTimestamp()}.csv`;
         }
         
-        this.realtimeBuffer += textContent;
+        this.realtimeBuffer += csvRow;
         
-        // 每10条数据或每30秒保存一次
-        if (!this.realtimeSaveTimer) {
-            this.realtimeSaveTimer = setTimeout(() => {
-                this.flushRealtimeBuffer();
-            }, 30000); // 30秒
-        }
+        // 立即保存
+        const blob = new Blob([this.realtimeBuffer], { type: 'text/csv;charset=utf-8' });
+        this.downloadFile(blob, this.realtimeFilename);
         
-        if (this.realtimeData.length % 10 === 0) {
-            this.flushRealtimeBuffer();
-        }
+        this.log(`已保存实时UTF-8文本数据到: ${this.realtimeFilename}`, 'success');
     }
 
     // 刷新实时保存缓冲区
     flushRealtimeBuffer() {
         if (this.realtimeBuffer && this.realtimeBuffer.trim()) {
-            const blob = new Blob([this.realtimeBuffer], { type: 'text/plain;charset=utf-8' });
+            const blob = new Blob([this.realtimeBuffer], { type: 'text/csv;charset=utf-8' });
             this.downloadFile(blob, this.realtimeFilename);
             
             this.log(`已保存实时UTF-8文本数据到: ${this.realtimeFilename}`, 'success');
             
-            // 重置缓冲区
-            this.realtimeBuffer = '';
-            this.realtimeFilename = `realtime_utf8_${this.formatTimestamp()}.txt`;
+            // 重置缓冲区，保留CSV头部
+            this.realtimeBuffer = 'UTF-8 Text\n';
+            this.realtimeFilename = `realtime_utf8_${this.formatTimestamp()}.csv`;
         }
         
         if (this.realtimeSaveTimer) {
